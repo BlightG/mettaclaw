@@ -74,8 +74,10 @@
          (* $promotion (pow-math (+ 1.0 (/ $t 86400.0)) (- 0.0 0.7)))))
 
 (= (query $str)
-   (let* (($embedding (embed $str))
+   (let* (($_ (py-call (helper.trace_memory "memory.query.input" $str)))
+          ($embedding (embed $str))
           ($queryresults (py-call (lib_chromadb.query_with_ids_and_dists $embedding (* (promotionInflationFactor) (maxRecallItems)))))
+          ($_ (py-call (helper.trace_memory "memory.query.rows" (repr $queryresults))))
           ($candidates (collapse (let* (($current_time (get_time))
                                         (($uuid $time $message $distance) (superpose $queryresults))
                                         ($promotion (get-promotion $current_time $uuid)))

@@ -22,6 +22,59 @@ LLM_COMMANDS = {
     "append-file",
 }
 
+def trace_memory(stage, value):
+    """Emit diagnostics only when explicitly enabled; never transform the value."""
+    if os.environ.get("METTACLAW_TRACE_MEMORY") == "1":
+        print("[MEMORY_TRACE] " + json.dumps({
+            "time": datetime.now().astimezone().isoformat(timespec="milliseconds"),
+            "stage": stage,
+            "value": value,
+        }, ensure_ascii=False, default=repr), flush=True)
+    return 0
+
+
+def trace_memory_modules():
+    if os.environ.get("METTACLAW_TRACE_MEMORY") == "1":
+        import sys
+        trace_memory("runtime.modules", {
+            "cwd": os.getcwd(),
+            "python": sys.version,
+            "virtual_env": os.environ.get("VIRTUAL_ENV"),
+            "modules": {
+                name: getattr(sys.modules.get(name), "__file__", None)
+                for name in ("helper", "lib_chromadb", "lib_llm", "lib_llm_ext", "irc")
+            },
+        })
+    return 0
+
+
+def command_error(name, args=None):
+    """Return 0 for a supported command, otherwise corrective feedback."""
+    if name not in LLM_COMMANDS:
+        return (
+            f"Unsupported command: {name}. Use only commands listed in SKILLS. "
+            "For memory retrieval, use: query memories stored. "
+            "For a reply, use: send your answer. If no action is needed, output exactly ()."
+        )
+    if name == "send" and args is not None:
+        if len(args) != 1 or not isinstance(args[0], str) or re.sub(r"\s+", "", args[0]) in {"", "()"}:
+            return (
+                "Invalid reply: send requires actual answer text, not (). "
+                "If a user question is pending, answer it using send. "
+                "If no action is needed, output exactly () without send."
+            )
+    return 0
+
+
+def pending_turn_input(message, correction):
+    return (
+        f"Unanswered user question: {message}\n"
+        "Use the latest tool results to answer this question with send. "
+        "No new message does not mean this question has been answered."
+        + (f"\nCorrection: {correction}" if correction else "")
+    )
+
+
 def quote_arg(x):
     return json.dumps(x, ensure_ascii=False)
 
@@ -163,6 +216,8 @@ def balance_parentheses(s):
     return "(" + ret + ")"
 
 def normalize_string(x):
+    if os.environ.get("METTACLAW_TRACE_MEMORY") == "1":
+        trace_memory("normalize.input", {"python_type": type(x).__name__, "repr": repr(x)})
     try:
         if isinstance(x, bytes):
             return x.decode("utf-8", errors="ignore")
