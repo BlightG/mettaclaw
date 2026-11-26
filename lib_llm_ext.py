@@ -1,25 +1,32 @@
 import os, openai
+from functools import lru_cache
 
-OPENROUTER_CLIENT = openai.OpenAI(
-    api_key=os.environ["OPENROUTER_API_KEY"],
-    base_url="https://openrouter.ai/api/v1"
-)
 
-ASI_CLIENT = openai.OpenAI(
-    api_key=os.environ["ASI_API_KEY"],
-    base_url="https://inference.asicloud.cudos.org/v1"
-)
+@lru_cache(maxsize=None)
+def _get_client(provider):
+    settings = {
+        "OpenRouter": ("OPENROUTER_API_KEY", "https://openrouter.ai/api/v1"),
+        "ASICloud": ("ASI_API_KEY", "https://inference.asicloud.cudos.org/v1"),
+        "Anthropic": ("ANTHROPIC_API_KEY", "https://api.anthropic.com/v1/"),
+    }
+    key_name, base_url = settings[provider]
+    api_key = os.environ.get(key_name)
+    if not api_key:
+        raise RuntimeError(f"Set {key_name} to use {provider}.")
+    return openai.OpenAI(api_key=api_key, base_url=base_url)
 
-ANTHROPIC_CLIENT = openai.OpenAI(
-    api_key=os.environ["ANTHROPIC_API_KEY"],
-    base_url="https://api.anthropic.com/v1/"
-)
 
 def _clean(text):
     return text.replace("_quote_", '"').replace("_apostrophe_", "'")
 
+
 def _chat(client, model, content, max_tokens=6000, max_retries=5, retry_delay=1):
-    content = content.replace("<tool_call>","").replace("<arg_value>"," ").replace("</tool_call>"," ").replace("</arg_value>","")
+    content = (
+        content.replace("<tool_call>", "")
+        .replace("<arg_value>", " ")
+        .replace("</tool_call>", " ")
+        .replace("</arg_value>", "")
+    )
     sysmsg, usermsg = content.split(":-:-:-:", 1)
 
     if not usermsg.strip():
@@ -28,13 +35,12 @@ def _chat(client, model, content, max_tokens=6000, max_retries=5, retry_delay=1)
     for attempt in range(max_retries):
         resp = client.chat.completions.create(
             model=model,
-            messages=[{"role": "system", "content": sysmsg},
-                      {"role": "user", "content": usermsg}],
+            messages=[
+                {"role": "system", "content": sysmsg},
+                {"role": "user", "content": usermsg},
+            ],
             max_tokens=max_tokens,
-            extra_body={
-                "enable_thinking": True,
-                "thinking_budget": 6000
-            }
+            extra_body={"enable_thinking": True, "thinking_budget": 6000},
         )
 
         text = resp.choices[0].message.content
@@ -46,45 +52,48 @@ def _chat(client, model, content, max_tokens=6000, max_retries=5, retry_delay=1)
 
     raise RuntimeError("LLM returned None after all retry attempts")
 
+
 def useOpenRouter(content):
     return _chat(
-        client=OPENROUTER_CLIENT,
-        model="z-ai/glm-5.2",  # replace with your OpenRouter model id
-        content=content
+        client=_get_client("OpenRouter"),
+        model="nvidia/nemotron-3.5-lightning-20260807:free",  # replace with your OpenRouter model id
+        content=content,
     )
+
 
 def useMiniMax(content):
     return _chat(
-        client=ASI_CLIENT,
-        model="minimax/minimax-m2.7", #"minimax/minimax-m2.7", #"asi1-mini",
-        content=content
+        client=_get_client("ASICloud"),
+        model="minimax/minimax-m2.7",  # "minimax/minimax-m2.7", #"asi1-mini",
+        content=content,
     )
+
 
 def useClaude(content):
     return _chat(
-        client=ANTHROPIC_CLIENT,
-        model="claude-opus-4-6",
-        content=content
+        client=_get_client("Anthropic"), model="claude-opus-4-6", content=content
     )
+
 
 _embedding_model = None
 
+
 def initLocalEmbedding():
-    model_name="intfloat/e5-large-v2"
+    model_name = "intfloat/e5-large-v2"
     global _embedding_model
     if _embedding_model is None:
         from sentence_transformers import SentenceTransformer
+
         _embedding_model = SentenceTransformer(model_name)
     return _embedding_model
+
 
 def useLocalEmbedding(atom):
     global _embedding_model
     if _embedding_model is None:
         raise RuntimeError("Call initLocalEmbedding() first.")
-    return _embedding_model.encode(
-        atom,
-        normalize_embeddings=True
-    ).tolist()
+    return _embedding_model.encode(atom, normalize_embeddings=True).tolist()
+
 
 import os
 import time
@@ -279,9 +288,8 @@ class LiveYoutubeMotionSampler:
                     coherence = mean_mag / local_mag
                     coherence = np.clip(coherence, 0.0, 1.0)
 
-                    stable = (
-                        (mag > self.motion_threshold)
-                        & (coherence > self.coherence_threshold)
+                    stable = (mag > self.motion_threshold) & (
+                        coherence > self.coherence_threshold
                     )
 
                     stable_mag = mag * coherence * stable
@@ -370,7 +378,7 @@ class LiveYoutubeMotionSampler:
         binary = cv2.morphologyEx(binary, cv2.MORPH_OPEN, kernel)
         binary = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, kernel)
 
-        #visible_heat = visible_heat * binary
+        # visible_heat = visible_heat * binary
         visible_heat = visible_heat * binary
 
         dir_mag = np.sqrt(flow_x_accum * flow_x_accum + flow_y_accum * flow_y_accum)
@@ -548,7 +556,7 @@ def useClaudeYoutubeImage(
     else:
         image_data_url = youtube_frame_to_data_url(youtube_url, seconds=seconds)
 
-    resp = ANTHROPIC_CLIENT.chat.completions.create(
+    resp = _get_client("Anthropic").chat.completions.create(
         model="claude-opus-4-6",
         messages=[
             {
@@ -582,7 +590,7 @@ if __name__ == "__main__":
 
             answer = useClaudeYoutubeImage(
                 "Do you see a boat? Use the overlay: colored regions show recent stable motion; arrows show direction when reliable.",
-                youtube_url
+                youtube_url,
             )
 
             print(answer)
