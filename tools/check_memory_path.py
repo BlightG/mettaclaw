@@ -67,6 +67,8 @@ def main():
 !(import! &self {chroma})
 !(import! &self {petta}/lib/lib_combinatorics.metta)
 !(import! &self {app}/src/utils.metta)
+!(import! &self {app}/src/ecan_keywords.py)
+!(import! &self {app}/src/ecan_space.metta)
 (= (useGPTEmbedding $text) (py-call (memory_probe.embedding $text)))
 !(import! &self {app}/src/memory.metta)
 !(import! &self {app}/src/loop.metta)

@@ -10,6 +10,8 @@
 !(import! &self (library mettaclaw ./channels/mattermost.py))
 !(import! &self (library mettaclaw ./channels/websearch.py))
 !(import! &self (library mettaclaw ./src/utils))
+!(import! &self (library mettaclaw ./src/ecan_keywords.py))
+!(import! &self (library mettaclaw ./src/ecan_space.metta))
 !(import! &self (library mettaclaw ./src/channels))
 !(import! &self (library mettaclaw ./src/skills))
 !(import! &self (library mettaclaw ./src/memory))

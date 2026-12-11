@@ -20,7 +20,8 @@
           (configure mostPromotedMemories 10)
           (py-call (helper.promotion_open_map))
           (if (== (embeddingprovider) Local)
-              (py-call (lib_llm_ext.initLocalEmbedding)) _)))
+              (py-call (lib_llm_ext.initLocalEmbedding)) _)
+          (initECAN)))
 
 (= (getPrompt)
    (read-file (library mettaclaw ./memory/prompt.txt)))
