@@ -47,8 +47,11 @@
 (= (appendToHistory $addition)
    (append-file (library mettaclaw ./memory/history.metta) (swrite $addition)))
 
+(= (remember-with-id $str)
+   (py-call (lib_chromadb.remember $str (embed $str) (get_time_as_string))))
+
 (= (remember $str)
-   (progn (py-call (lib_chromadb.remember $str (embed $str) (get_time_as_string)))
+   (progn (remember-with-id $str)
           REMEMBER-SUCCESS))
 
 (= (best-promoted-memory-ids)

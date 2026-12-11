@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Tiny launcher for tools/check_ecan_ids_keywords.metta.
-# It only prepares a clean offline sandbox, then runs the MeTTa checker.
+# Tiny launcher for the Stage A/B ECAN checkers.
+# It only prepares a clean offline sandbox, then runs the MeTTa checkers and
+# the isolated real-Chroma memory-link check.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PETTA_HOME="${PETTA_HOME:-$ROOT/../PeTTa}"
@@ -44,5 +45,9 @@ mkdir -p "$SANDBOX/repos/mettaclaw/memory"
 
 cd "$SANDBOX"
 
-swipl -q -s "$PETTA_HOME/src/main.pl" \
-  -- "$ROOT/tools/check_ecan_ids_keywords.metta" -s
+for check in check_ecan_ids_keywords.metta check_ecan_graph.metta; do
+  swipl -q -s "$PETTA_HOME/src/main.pl" \
+    -- "$ROOT/tools/$check" -s
+done
+
+"$VENV/bin/python" "$ROOT/tools/check_ecan_graph.py"
